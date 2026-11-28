@@ -1,2 +1,7 @@
-/ingest/static/*  https://eu-assets.i.posthog.com/static/:splat  200!
-/ingest/*         https://eu.i.posthog.com/:splat                200!
+https://gtt.cx/*      https://tools.gtt.cx/:splat  301!
+http://gtt.cx/*       https://tools.gtt.cx/:splat  301!
+https://www.gtt.cx/*  https://tools.gtt.cx/:splat  301!
+http://www.gtt.cx/*   https://tools.gtt.cx/:splat  301!
+
+/ingest/static/*      https://eu-assets.i.posthog.com/static/:splat  200!
+/ingest/*             https://eu.i.posthog.com/:splat                200!
