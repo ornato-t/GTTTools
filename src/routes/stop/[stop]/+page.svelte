@@ -6,10 +6,10 @@
 	import Timer from './timer.svelte';
 	import type { stop } from '$lib/stop';
 	import { favourites } from '$lib/stores/favourites/favouriteStops';
-	import { seo } from "$lib/stores/seo";
-	
+	import { seo } from '$lib/stores/seo';
+
 	export let data: PageData;
-	
+
 	$seo.title = `Fermata numero ${data.code} - ${data.db.name}`;
 	$seo.description = `Prossimi passaggi di mezzi pubblici in tempo reale alla fermata ${data.db.name} (${data.code}) di Torino`;
 
@@ -17,14 +17,19 @@
 	let favourite = $favourites.has(data.code);
 
 	//Refresh data every 5 seconds
-	onMount(async () => {
-		api = await data.api.promise; //First refresh the data
-		preloadData(`/stop/${data.code}/map`);
+	onMount(() => {
+		(async () => {
+			api = await data.api.promise;
+			preloadData(`/stop/${data.code}/map`);
+		})();
 
-		setInterval(async () => {
-			await invalidate('stop'); //Wait for page reload
-			api = await data.api.promise; //Then refresh the data
+		const pollId = setInterval(async () => {
+			if (document.hidden) return;
+			await invalidate('stop');
+			api = await data.api.promise;
 		}, 5000);
+
+		return () => clearInterval(pollId);
 	});
 
 	function printLocale(d: Date) {

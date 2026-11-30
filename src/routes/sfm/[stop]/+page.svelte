@@ -5,24 +5,29 @@
 	import Loading from './loading.svelte';
 	import Timer from './timer.svelte';
 	import type { trainStation } from '$lib/train';
-	import { seo } from "$lib/stores/seo";
-	
+	import { seo } from '$lib/stores/seo';
+
 	export let data: PageData;
 
-	$seo.title = "Stazione ferroviaria di TORINO " + data.db.name;
-	$seo.description = "Prossimi passaggi in tempo reale di treni Regionali, Regionali Veloci e del Servizio Ferroviario Metropolitano, alla stazione ferroviaria di TORINO " + data.db.name;
+	$seo.title = 'Stazione ferroviaria di TORINO ' + data.db.name;
+	$seo.description = 'Prossimi passaggi in tempo reale di treni Regionali, Regionali Veloci e del Servizio Ferroviario Metropolitano, alla stazione ferroviaria di TORINO ' + data.db.name;
 
 	let api: trainStation;
-	
-	//Refresh data every 5 seconds
-	onMount(async () => {
-		api = await data.api.promise	//First refresh the data
-		preloadData(`/sfm/${data.code}/map`);
 
-		setInterval(async () => {
-			await invalidate('sfm');		//Wait for page reload
-			api = await data.api.promise	//Then refresh the data
+	//Refresh data every 5 seconds
+	onMount(() => {
+		(async () => {
+			api = await data.api.promise;
+			preloadData(`/sfm/${data.code}/map`);
+		})();
+
+		const pollId = setInterval(async () => {
+			if (document.hidden) return;
+			await invalidate('sfm');
+			api = await data.api.promise;
 		}, 5000);
+
+		return () => clearInterval(pollId);
 	});
 
 	function printLocale(d: Date) {
@@ -39,10 +44,10 @@
 
 <div class="p-4 lg:grid lg:grid-cols-2">
 	<h1 class="mb-4 text-xl font-semibold uppercase">{data.db.name}</h1>
-	<h2 class="font-light order-3">{data.db.description }</h2>
-    
-    <!-- Map button desktop -->
-    <a class="hidden lg:inline-flex btn btn-primary rounded-lg ml-3 w-fit place-self-end" href="/sfm/{data.code}/map"><i class='bx bx-map-alt bx-sm mr-2'/>Visualizza sulla mappa</a>
+	<h2 class="font-light order-3">{data.db.description}</h2>
+
+	<!-- Map button desktop -->
+	<a class="hidden lg:inline-flex btn btn-primary rounded-lg ml-3 w-fit place-self-end" href="/sfm/{data.code}/map"><i class="bx bx-map-alt bx-sm mr-2" />Visualizza sulla mappa</a>
 </div>
 
 <!-- Desktop -->
@@ -51,7 +56,7 @@
 		<Loading />
 		<Loading />
 		<Loading />
-	{:else} 
+	{:else}
 		{#key api}
 			{#each api.departures as route}
 				<div class="card w-96 h-full bg-neutral hover:bg-neutral-focus text-neutral-content shadow-xl">
@@ -103,16 +108,16 @@
 <!-- Mobile -->
 <div class="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-4 mt-2 mb-6 mx-auto place-items-center">
 	<!-- Map button mobile -->
-	<a class="btn btn-primary place-self-start ml-3 rounded-lg col-span-1 md:col-span-2" href="/sfm/{data.code}/map"><i class='bx bx-map-alt bx-sm mr-2'/> Visualizza sulla mappa</a>
+	<a class="btn btn-primary place-self-start ml-3 rounded-lg col-span-1 md:col-span-2" href="/sfm/{data.code}/map"><i class="bx bx-map-alt bx-sm mr-2" /> Visualizza sulla mappa</a>
 
 	{#if api == null}
-	<!-- {#if 1 == 1} -->
-	<div class="mx-4 grid gap-y-4">
-		<Loading />
-		<Loading />
-		<Loading />
-	</div>
-	{:else} 
+		<!-- {#if 1 == 1} -->
+		<div class="mx-4 grid gap-y-4">
+			<Loading />
+			<Loading />
+			<Loading />
+		</div>
+	{:else}
 		{#key api}
 			{#each api.departures as route}
 				<div class="card card-compact w-[22rem] h-full bg-neutral hover:bg-neutral-focus text-neutral-content shadow-xl">
@@ -161,4 +166,3 @@
 		{/key}
 	{/if}
 </div>
-

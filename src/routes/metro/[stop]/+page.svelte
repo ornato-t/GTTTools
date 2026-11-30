@@ -5,24 +5,29 @@
 	import Loading from './loading.svelte';
 	import Timer from './timer.svelte';
 	import type { stop } from '$lib/stop';
-	import { seo } from "$lib/stores/seo";
+	import { seo } from '$lib/stores/seo';
 
 	export let data: PageData;
-	
-	$seo.title = "Metro " + data.db.name;
-	$seo.description = "Elenco dei prossimi passaggi in tempo reale della metropolitana alla stazione " + data.db.name;
+
+	$seo.title = 'Metro ' + data.db.name;
+	$seo.description = 'Elenco dei prossimi passaggi in tempo reale della metropolitana alla stazione ' + data.db.name;
 
 	let api = new Array<stop>();
 
 	//Refresh data every 5 seconds
-	onMount(async () => {
-		api = await data.api.promise; //First refresh the data
-		preloadData(`/metro/${data.code}/map`);
+	+onMount(() => {
+		(async () => {
+			api = await data.api.promise;
+			preloadData(`/metro/${data.code}/map`);
+		})();
 
-		setInterval(async () => {
-			await invalidate('metro'); //Wait for page reload
-			api = await data.api.promise; //Then refresh the data
+		const pollId = setInterval(async () => {
+			if (document.hidden) return;
+			await invalidate('metro');
+			api = await data.api.promise;
 		}, 5000);
+
+		return () => clearInterval(pollId);
 	});
 
 	function printLocale(d: Date) {
@@ -50,9 +55,7 @@
 	<h2 class="font-light order-3">{data.db.description}</h2>
 
 	<!-- Map button desktop -->
-	<a class="hidden lg:inline-flex btn btn-primary rounded-lg ml-3 w-fit place-self-end" href="/metro/{data.code}/map"
-		><i class="bx bx-map-alt bx-sm mr-2" />Visualizza sulla mappa</a
-	>
+	<a class="hidden lg:inline-flex btn btn-primary rounded-lg ml-3 w-fit place-self-end" href="/metro/{data.code}/map"><i class="bx bx-map-alt bx-sm mr-2" />Visualizza sulla mappa</a>
 </div>
 
 <!-- Desktop -->
@@ -97,9 +100,7 @@
 <!-- Mobile -->
 <div class="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-4 mt-2 mb-6 mx-auto place-items-center">
 	<!-- Map button mobile -->
-	<a class="btn btn-primary place-self-start ml-3 rounded-lg col-span-1 md:col-span-2" href="/metro/{data.code}/map"
-		><i class="bx bx-map-alt bx-sm mr-2" /> Visualizza sulla mappa</a
-	>
+	<a class="btn btn-primary place-self-start ml-3 rounded-lg col-span-1 md:col-span-2" href="/metro/{data.code}/map"><i class="bx bx-map-alt bx-sm mr-2" /> Visualizza sulla mappa</a>
 
 	{#if api.length === 0}
 		<div class="mx-4 grid gap-y-4">

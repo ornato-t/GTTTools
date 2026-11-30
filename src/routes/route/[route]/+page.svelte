@@ -11,10 +11,10 @@
 	import type { vehicle } from '$lib/vehicle';
 	import { favourites } from '$lib/stores/favourites/favouriteRoutes';
 	import { getVehicleType } from '$lib/gtfs';
-	import { seo } from "$lib/stores/seo";
-	
+	import { seo } from '$lib/stores/seo';
+
 	export let data: PageData;
-	
+
 	const vehicleType = getVehicleType(data.db.type.code);
 
 	$seo.title = `Linea ${data.db.code.displayed} - ${vehicleType.toLowerCase()}`;
@@ -36,65 +36,19 @@
 		else dots += '.';
 	}, 300);
 
-	onMount(async () => {
-		api = await data.api.promise;
-		numVehicles = api.length;
-		clearInterval(dotsHandle);
+	onMount(() => {
+		let active = true;
+		let pollInterval: ReturnType<typeof setInterval> | undefined;
 
-		if (data.routes.length === 0) return; //TODO: find a cleaner solution to handle this. Without routes (outdated trips DB) we can't draw the shape but we still can put the icons on the map
-		const L = await import('leaflet'); //Leaflet has to be imported here, it needs window to be defined
-		await import('leaflet-rotatedmarker');
-		// @ts-ignore
-		await import('leaflet-polylineoffset'); //This is not an error
+		async function refreshVehicles() {
+			if (!active || document.hidden) return;
 
-		map = L.map(mapElement);
-		placeTiles(L, map);
+			await invalidate('vehicle'); // Wait for page reload
+			if (!active) return;
 
-		for (const route of data.routes) {
-			const pinIcon = getPinIcon(L, route.pinColour);
+			api = await data.api.promise; // Then refresh the data
+			if (!active) return;
 
-			//Draw shape and center the map around it
-			const shape = L.polyline(route.shape as LatLngTuple[], { color: route.shapeColour, offset: 5 }).addTo(map); //This is not an error, see plugin
-			map.fitBounds(shape.getBounds());
-
-			//Wait for stops data, then place icons of nearby stops
-			route.stops.promise.then((stops) => {
-				for (const stop of stops) {
-					L.marker(stop.coordinates as LatLngTuple, { icon: pinIcon })
-						.addTo(map)
-						.bindPopup(getPopup(stop));
-				}
-			});
-		}
-
-		//Place vehicle icons
-		const { busIcon, tramIcon, dropletIcon } = getVehicleIcons(L, vehicleColour);
-		for (const vehicle of api) {
-			const vehicleIcon = vehicle.vehicleType === 'Tram' ? tramIcon : busIcon;
-			const popup = `<a href="/vehicle/${vehicle.id}"><div>${vehicle.vehicleType} ${vehicle.id}</div></a>`;
-
-			const dropletMark = L.marker([vehicle.lat, vehicle.lon], {
-				icon: dropletIcon,
-				zIndexOffset: 100,
-				alt: vehicle.vehicleType + ' ' + vehicle.id,
-				rotationAngle: vehicle.direction
-			})
-				.addTo(map)
-				.bindPopup(popup);
-
-			const vehicleMark = L.marker([vehicle.lat, vehicle.lon], { icon: vehicleIcon, zIndexOffset: 101 }).addTo(map).bindPopup(popup);
-
-			markers.push({
-				droplet: dropletMark,
-				vehicle: vehicleMark,
-				code: vehicle.id
-			});
-		}
-
-		//Refresh vehicles positions
-		setInterval(async () => {
-			await invalidate('vehicle'); //Wait for page reload
-			api = await data.api.promise; //Then refresh the data
 			numVehicles = api.length;
 			for (const vehicle of api) {
 				for (const marker of markers) {
@@ -105,7 +59,96 @@
 					}
 				}
 			}
-		}, REFRESH_TIME);
+		}
+
+		const onVisibilityChange = () => {
+			if (!document.hidden && markers.length > 0) {
+				refreshVehicles(); // Immediately update all markers when tab becomes visible
+			}
+		};
+
+		document.addEventListener('visibilitychange', onVisibilityChange);
+
+		(async () => {
+			api = await data.api.promise;
+			if (!active) return;
+
+			numVehicles = api.length;
+			clearInterval(dotsHandle);
+
+			if (data.routes.length === 0) return;
+
+			const L = await import('leaflet'); // Leaflet has to be imported here, it needs window to be defined
+			await import('leaflet-rotatedmarker');
+			// @ts-ignore
+			await import('leaflet-polylineoffset'); // This is not an error
+			if (!active) return;
+
+			map = L.map(mapElement);
+			placeTiles(L, map);
+
+			for (const route of data.routes) {
+				const pinIcon = getPinIcon(L, route.pinColour);
+
+				// Draw shape and center the map around it
+				const shape = L.polyline(route.shape as LatLngTuple[], {
+					color: route.shapeColour,
+					offset: 5
+				}).addTo(map);
+				map.fitBounds(shape.getBounds());
+
+				// Wait for stops data, then place icons of nearby stops
+				route.stops.promise.then((stops) => {
+					if (!active) return;
+					for (const stop of stops) {
+						L.marker(stop.coordinates as LatLngTuple, { icon: pinIcon })
+							.addTo(map)
+							.bindPopup(getPopup(stop));
+					}
+				});
+			}
+
+			// Place vehicle icons
+			const { busIcon, tramIcon, dropletIcon } = getVehicleIcons(L, vehicleColour);
+			for (const vehicle of api) {
+				const vehicleIcon = vehicle.vehicleType === 'Tram' ? tramIcon : busIcon;
+				const popup = `<a href="/vehicle/${vehicle.id}"><div>${vehicle.vehicleType} ${vehicle.id}</div></a>`;
+
+				const dropletMark = L.marker([vehicle.lat, vehicle.lon], {
+					icon: dropletIcon,
+					zIndexOffset: 100,
+					alt: vehicle.vehicleType + ' ' + vehicle.id,
+					rotationAngle: vehicle.direction
+				})
+					.addTo(map)
+					.bindPopup(popup);
+
+				const vehicleMark = L.marker([vehicle.lat, vehicle.lon], {
+					icon: vehicleIcon,
+					zIndexOffset: 101
+				})
+					.addTo(map)
+					.bindPopup(popup);
+
+				markers.push({
+					droplet: dropletMark,
+					vehicle: vehicleMark,
+					code: vehicle.id
+				});
+			}
+
+			// Refresh vehicles positions
+			pollInterval = setInterval(refreshVehicles, REFRESH_TIME);
+		})();
+
+		return () => {
+			active = false;
+			clearInterval(dotsHandle);
+			if (pollInterval) clearInterval(pollInterval);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+			markers.length = 0;
+			if (map) map.remove();
+		};
 	});
 
 	//Return the appropriate popup link for a stop, depending on whether it's a regular stop, metro station or train station
