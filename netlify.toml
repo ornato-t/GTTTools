@@ -8,3 +8,19 @@
     Access-Control-Allow-Credentials = "true"
     Access-Control-Allow-Methods = "GET,OPTIONS,PATCH,DELETE,POST,PUT"
     Access-Control-Allow-Headers = "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
+
+[[edge_functions]]
+  path = "/api/*"
+  function = "guard"
+
+[[edge_functions]]
+  path = "/stop/*"
+  function = "guard"
+
+[[edge_functions]]
+  path = "/route/*"
+  function = "guard"
+
+[[edge_functions]]
+  path = "/vehicle/*"
+  function = "guard"
